@@ -1,0 +1,106 @@
+package edu.sst.filmfestivalsubmissionportal.service;
+
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePatchRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
+import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
+import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.LinkedHashSet;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class FilmmakerProfileService {
+
+	private final FilmmakerProfileRepository profiles;
+
+	@Transactional
+	public FilmmakerProfileResponse create(FilmmakerProfileCreateRequest request) {
+		checkEmailIsFree(request.email(), null);
+
+		FilmmakerProfile profile = new FilmmakerProfile();
+		profile.setName(request.name());
+		profile.setEmail(request.email());
+		profile.setBio(request.bio());
+		profile.setTags(request.tags());
+		return toResponse(profiles.save(profile));
+	}
+
+	public List<FilmmakerProfileResponse> findAll() {
+		return profiles.findAll().stream().map(this::toResponse).toList();
+	}
+
+	public FilmmakerProfileResponse findById(Long id) {
+		return toResponse(getProfile(id));
+	}
+
+	@Transactional
+	public FilmmakerProfileResponse replace(Long id, FilmmakerProfileReplaceRequest request) {
+		FilmmakerProfile profile = getProfile(id);
+		checkEmailIsFree(request.email(), id);
+
+		profile.setName(request.name());
+		profile.setEmail(request.email());
+		profile.setBio(request.bio());
+		profile.setTags(request.tags());
+		return toResponse(profile);
+	}
+
+	@Transactional
+	public FilmmakerProfileResponse patch(Long id, FilmmakerProfilePatchRequest request) {
+		FilmmakerProfile profile = getProfile(id);
+
+		if (request.email() != null) {
+			checkEmailIsFree(request.email(), id);
+			profile.setEmail(request.email());
+		}
+		if (request.name() != null) {
+			profile.setName(request.name());
+		}
+		if (request.bio() != null) {
+			profile.setBio(request.bio());
+		}
+		if (request.tags() != null) {
+			profile.setTags(request.tags());
+		}
+		return toResponse(profile);
+	}
+
+	public List<FilmmakerProfileResponse> searchByTag(String tag) {
+		if (tag.isBlank()) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tag must not be blank");
+		}
+		return profiles.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+	}
+
+	private FilmmakerProfile getProfile(Long id) {
+		return profiles.findById(id)
+				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
+	}
+
+	/** Rejects an email used by any profile other than the one being updated. */
+	private void checkEmailIsFree(String email, Long currentId) {
+		profiles.findByEmailIgnoreCase(email)
+				.filter(other -> !other.getId().equals(currentId))
+				.ifPresent(other -> {
+					throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use");
+				});
+	}
+
+	private FilmmakerProfileResponse toResponse(FilmmakerProfile profile) {
+		return new FilmmakerProfileResponse(
+				profile.getId(),
+				profile.getName(),
+				profile.getEmail(),
+				profile.getBio(),
+				new LinkedHashSet<>(profile.getTags()));
+	}
+}

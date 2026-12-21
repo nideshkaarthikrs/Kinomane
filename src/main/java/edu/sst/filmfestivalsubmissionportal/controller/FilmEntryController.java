@@ -1,62 +1,66 @@
 package edu.sst.filmfestivalsubmissionportal.controller;
 
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPatchRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryReplaceRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryResponse;
+import edu.sst.filmfestivalsubmissionportal.service.FilmEntryService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Routes for film entries (listings). Every method answers 501 until the service and DTOs are added;
- * request bodies and response types will be added then.
- */
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/listings")
+@RequiredArgsConstructor
 public class FilmEntryController {
+
+	private final FilmEntryService entryService;
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
-	public void create() {
-		throw notImplemented();
+	public FilmEntryResponse create(@Valid @RequestBody FilmEntryCreateRequest request) {
+		return entryService.create(request);
 	}
 
 	@GetMapping
-	public void findAll() {
-		throw notImplemented();
+	public List<FilmEntryResponse> findAll() {
+		return entryService.findAll();
 	}
 
 	@GetMapping("/{id}")
-	public void findById(@PathVariable Long id) {
-		throw notImplemented();
+	public FilmEntryResponse findById(@PathVariable Long id) {
+		return entryService.findById(id);
 	}
 
 	@PutMapping("/{id}")
-	public void replace(@PathVariable Long id) {
-		throw notImplemented();
+	public FilmEntryResponse replace(@PathVariable Long id, @Valid @RequestBody FilmEntryReplaceRequest request) {
+		return entryService.replace(id, request);
 	}
 
 	@PatchMapping("/{id}")
-	public void patch(@PathVariable Long id) {
-		throw notImplemented();
+	public FilmEntryResponse patch(@PathVariable Long id, @Valid @RequestBody FilmEntryPatchRequest request) {
+		return entryService.patch(id, request);
 	}
 
 	@GetMapping("/search")
-	public void searchByTag(@RequestParam String tag) {
-		throw notImplemented();
+	public List<FilmEntryResponse> searchByTag(@RequestParam String tag) {
+		return entryService.searchByTag(tag);
 	}
 
 	@GetMapping("/by-owner/{ownerId}")
-	public void findByOwnerId(@PathVariable Long ownerId) {
-		throw notImplemented();
-	}
-
-	private static ResponseStatusException notImplemented() {
-		return new ResponseStatusException(HttpStatus.NOT_IMPLEMENTED);
+	public List<FilmEntryResponse> findByOwnerId(@PathVariable Long ownerId) {
+		return entryService.findByOwnerId(ownerId);
 	}
 }
