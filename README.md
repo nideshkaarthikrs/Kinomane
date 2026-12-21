@@ -1,0 +1,200 @@
+# Film Festival Submission Portal
+
+SST Spring Boot Lab 02. A REST API for a directory of filmmakers and the draft film entries they manage.
+A filmmaker can own many film entries.
+
+Built with Java 17, Spring Boot, Spring Data JPA, Flyway and PostgreSQL.
+
+## Setup
+
+You need:
+
+- JDK 17 or newer
+- PostgreSQL
+- Docker (only for the tests)
+
+Maven is not needed; `./mvnw` downloads it.
+
+## Database
+
+Create an empty database:
+
+```bash
+createdb -h localhost -U postgres film_festival
+```
+
+Flyway creates the tables on startup (`src/main/resources/db/migration`), and Hibernate only validates them.
+
+The connection is read from these environment variables:
+
+| Variable      | Default                                         |
+|---------------|-------------------------------------------------|
+| `DB_URL`      | `jdbc:postgresql://localhost:5432/film_festival` |
+| `DB_USERNAME` | `postgres`                                      |
+| `DB_PASSWORD` | `postgres`                                      |
+
+## Run
+
+```bash
+./mvnw spring-boot:run
+```
+
+The API is then available at `http://localhost:8080`.
+
+## Test
+
+With Docker running:
+
+```bash
+./mvnw test
+```
+
+The tests start their own PostgreSQL container, so they do not touch your database.
+
+## Endpoints
+
+| Method | Path                               | Purpose                     |
+|--------|------------------------------------|-----------------------------|
+| POST   | `/api/profiles`                    | Create a profile            |
+| GET    | `/api/profiles`                    | List profiles               |
+| GET    | `/api/profiles/{id}`               | Get one profile             |
+| PUT    | `/api/profiles/{id}`               | Replace a profile           |
+| PATCH  | `/api/profiles/{id}`               | Update some fields          |
+| GET    | `/api/profiles/search?tag=`        | Find profiles by tag        |
+| POST   | `/api/listings`                    | Create a film entry         |
+| GET    | `/api/listings`                    | List film entries           |
+| GET    | `/api/listings/{id}`               | Get one film entry          |
+| PUT    | `/api/listings/{id}`               | Replace a film entry        |
+| PATCH  | `/api/listings/{id}`               | Update some fields          |
+| GET    | `/api/listings/search?tag=`        | Find film entries by tag    |
+| GET    | `/api/listings/by-owner/{ownerId}` | Film entries of one profile |
+
+## Examples
+
+These assume an empty database, so the first profile and film entry get ID 1. Otherwise, use the IDs
+returned by the create requests.
+
+### Profiles
+
+```bash
+# Create (201)
+curl -i -X POST http://localhost:8080/api/profiles \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Mira Sen","email":"mira@example.test","bio":"Independent documentary filmmaker","tags":["documentary"]}'
+
+# List and get one
+curl -i http://localhost:8080/api/profiles
+curl -i http://localhost:8080/api/profiles/1
+
+# Replace
+curl -i -X PUT http://localhost:8080/api/profiles/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Mira Sen","email":"mira@example.test","bio":"Documentary filmmaker","tags":["documentary"]}'
+
+# Patch one field
+curl -i -X PATCH http://localhost:8080/api/profiles/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"bio":"Independent documentary filmmaker"}'
+
+# Search by tag (case does not matter)
+curl -i 'http://localhost:8080/api/profiles/search?tag=Documentary'
+```
+
+### Film entries
+
+```bash
+# Create (201)
+curl -i -X POST http://localhost:8080/api/listings \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Night Market","synopsis":"Short documentary about an evening market","tags":["short-film"],"ownerId":1}'
+
+# List and get one
+curl -i http://localhost:8080/api/listings
+curl -i http://localhost:8080/api/listings/1
+
+# Replace
+curl -i -X PUT http://localhost:8080/api/listings/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"Night Market","synopsis":"An evening market","tags":["short-film"],"ownerId":1}'
+
+# Patch one field
+curl -i -X PATCH http://localhost:8080/api/listings/1 \
+  -H 'Content-Type: application/json' \
+  -d '{"synopsis":"Short documentary about an evening market"}'
+
+# Search by tag, and list by owner
+curl -i 'http://localhost:8080/api/listings/search?tag=short-film'
+curl -i http://localhost:8080/api/listings/by-owner/1
+```
+
+### Errors
+
+```bash
+# 400: invalid input
+curl -i -X POST http://localhost:8080/api/profiles \
+  -H 'Content-Type: application/json' -d '{"name":" ","email":"not-an-email"}'
+
+# 404: missing record or owner
+curl -i http://localhost:8080/api/profiles/999
+curl -i http://localhost:8080/api/listings/by-owner/999
+
+# 409: email already used
+curl -i -X POST http://localhost:8080/api/profiles \
+  -H 'Content-Type: application/json' -d '{"name":"Other","email":"MIRA@example.test"}'
+```
+
+## DTO decisions
+
+Controllers only accept request DTOs and return response DTOs; entities are never exposed. Each resource has
+a `CreateRequest`, `ReplaceRequest`, `PatchRequest` and `Response` record.
+
+| Resource | Request fields                       | Response fields                             |
+|----------|--------------------------------------|---------------------------------------------|
+| Profile  | `name`, `email`, `bio`, `tags`       | `id`, `name`, `email`, `bio`, `tags`        |
+| Entry    | `title`, `synopsis`, `tags`, `ownerId` | `id`, `title`, `synopsis`, `tags`, `ownerId` |
+
+- IDs are generated by the database and cannot be set or changed by a request.
+- A film entry refers to its owner by `ownerId`. The profile must exist, otherwise the response is 404.
+- Create and replace require `name` and `email` for a profile, and `title` and `ownerId` for a film entry.
+- Maximum lengths: `name` 120, `email` 254, `bio` 2000, `title` 200, `synopsis` 4000, each tag 50.
+- Emails are unique regardless of case.
+- Tags are stored trimmed and lowercased, without duplicates. Search matches a whole tag only.
+- A blank `tag` in a search returns 400.
+
+### PUT, PATCH and null
+
+- **PUT** supplies the full editable state. Leaving out `bio`, `synopsis` or `tags` clears them.
+- **PATCH** changes only the supplied fields. A missing field and an explicit `null` both mean "leave it as
+  it is".
+- In a PATCH, blank text is rejected with 400, and `"tags": []` removes all tags.
+- A PATCH with `ownerId` moves the film entry to another existing profile.
+
+## Verification results
+
+Run on 21 December 2026.
+
+**Automated tests** (`./mvnw test`, PostgreSQL in Testcontainers): 9 tests, 0 failures.
+
+**Sample walkthrough** on a local PostgreSQL database:
+
+| Step                                              | Result |
+|---------------------------------------------------|--------|
+| Create Mira Sen with the tag `documentary`        | Passed |
+| Create Night Market with the tag `short-film`     | Passed |
+| Find each record by its tag                       | Passed |
+| Retrieve the film entry through its owner         | Passed |
+| Restart the application; both records still exist | Passed |
+
+**Checked by the tests and by manual requests:**
+
+| Case                                                 | Status |
+|------------------------------------------------------|--------|
+| Create                                               | 201    |
+| List, get, replace, patch, search                    | 200    |
+| Patching one field keeps the others                  | 200    |
+| Mixed-case tag search                                | 200    |
+| Search with no matches                               | 200, `[]` |
+| Listings of an existing owner with none              | 200, `[]` |
+| Invalid input                                        | 400    |
+| Missing record, or unknown owner                     | 404    |
+| Duplicate email                                      | 409    |
