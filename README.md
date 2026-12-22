@@ -143,6 +143,19 @@ curl -i -X POST http://localhost:8080/api/profiles \
   -H 'Content-Type: application/json' -d '{"name":"Other","email":"MIRA@example.test"}'
 ```
 
+## Postman collection
+
+Import `postman/film-festival-submission-portal.postman_collection.json` into Postman and run the folders in
+order: Profiles, Listings, then Errors. Each request checks its status code and key fields, and the create
+requests save the new IDs for the requests after them. The collection uses a unique email on every run, so it
+can be repeated on a database that already has data. `baseUrl` defaults to `http://localhost:8080`.
+
+To run it from the command line with the application started:
+
+```bash
+npx newman run postman/film-festival-submission-portal.postman_collection.json
+```
+
 ## DTO decisions
 
 Controllers only accept request DTOs and return response DTOs; entities are never exposed. Each resource has
@@ -174,6 +187,8 @@ a `CreateRequest`, `ReplaceRequest`, `PatchRequest` and `Response` record.
 Run on 21 December 2026.
 
 **Automated tests** (`./mvnw test`, PostgreSQL in Testcontainers): 9 tests, 0 failures.
+
+**Postman collection** (run with Newman against the running application): 25 requests, 41 checks, 0 failures.
 
 **Sample walkthrough** on a local PostgreSQL database:
 
