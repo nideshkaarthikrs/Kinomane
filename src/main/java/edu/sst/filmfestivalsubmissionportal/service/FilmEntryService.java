@@ -59,17 +59,17 @@ public class FilmEntryService {
 	public FilmEntryResponse patch(Long id, FilmEntryPatchRequest request) {
 		FilmEntry entry = getEntry(id);
 
-		if (request.ownerId() != null) {
-			entry.setOwner(getOwner(request.ownerId()));
+		if (request.getOwnerId() != null) {
+			entry.setOwner(getOwner(request.getOwnerId().orElseThrow()));
 		}
-		if (request.title() != null) {
-			entry.setTitle(request.title());
+		if (request.getTitle() != null) {
+			entry.setTitle(request.getTitle().orElseThrow());
 		}
-		if (request.synopsis() != null) {
-			entry.setSynopsis(request.synopsis());
+		if (request.getSynopsis() != null) {
+			entry.setSynopsis(request.getSynopsis().orElseThrow());
 		}
-		if (request.tags() != null) {
-			entry.setTags(request.tags());
+		if (request.getTags() != null) {
+			entry.setTags(request.getTags().orElseThrow());
 		}
 		return toResponse(entry);
 	}

@@ -46,14 +46,14 @@ class FilmEntryApiTests {
 		int id = createListing(ownerId, "update-short");
 
 		mvc.perform(json(put("/api/listings/" + id), """
-						{"title":"New Title","ownerId":%d}""".formatted(ownerId)))
+						{"title":"New Title","synopsis":"Replaced","tags":[],"ownerId":%d}""".formatted(ownerId)))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id))
-				.andExpect(jsonPath("$.synopsis").isEmpty())
+				.andExpect(jsonPath("$.synopsis").value("Replaced"))
 				.andExpect(jsonPath("$.tags").isEmpty());
 
 		mvc.perform(json(patch("/api/listings/" + id), """
-						{"synopsis":"Patched","title":null}"""))
+						{"synopsis":"Patched"}"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.title").value("New Title"))
 				.andExpect(jsonPath("$.ownerId").value(ownerId))
@@ -88,7 +88,7 @@ class FilmEntryApiTests {
 						{"title":" "}"""))
 				.andExpect(status().isBadRequest());
 		mvc.perform(json(post("/api/listings"), """
-						{"title":"Orphan","ownerId":999999}"""))
+						{"title":"Orphan","synopsis":"No owner","tags":[],"ownerId":999999}"""))
 				.andExpect(status().isNotFound());
 		mvc.perform(get("/api/listings/999999"))
 				.andExpect(status().isNotFound());
@@ -98,7 +98,7 @@ class FilmEntryApiTests {
 
 	private int createProfile(String email) throws Exception {
 		return create("/api/profiles", """
-				{"name":"Mira Sen","email":"%s"}""".formatted(email));
+				{"name":"Mira Sen","email":"%s","bio":"Filmmaker","tags":[]}""".formatted(email));
 	}
 
 	private int createListing(int ownerId, String tag) throws Exception {

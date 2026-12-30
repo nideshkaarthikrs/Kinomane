@@ -81,19 +81,19 @@ class ErrorResponseTests {
 	@Test
 	void duplicateEmailRejectedByTheDatabaseReturns409() throws Exception {
 		mvc.perform(json(post("/api/profiles"), """
-						{"name":"First","email":"race@example.test"}"""))
+						{"name":"First","email":"race@example.test","bio":"Filmmaker","tags":[]}"""))
 				.andExpect(status().isCreated());
 		mvc.perform(json(post("/api/profiles"), """
-						{"name":"Second","email":"race2@example.test"}"""))
+						{"name":"Second","email":"race2@example.test","bio":"Filmmaker","tags":[]}"""))
 				.andExpect(status().isCreated());
 		long second = profiles.findByEmailIgnoreCase("race2@example.test").orElseThrow().getId();
 		doReturn(Optional.empty()).when(profiles).findByEmailIgnoreCase(any());
 
 		expectError(mvc.perform(json(post("/api/profiles"), """
-				{"name":"Copy","email":"RACE@example.test"}""")), 409, "/api/profiles")
+				{"name":"Copy","email":"RACE@example.test","bio":"Filmmaker","tags":[]}""")), 409, "/api/profiles")
 				.andExpect(jsonPath("$.message").value("Email is already in use"));
 		expectError(mvc.perform(json(patch("/api/profiles/" + second), """
-				{"email":"race@example.test"}""")), 409, "/api/profiles/" + second);
+				{"email":"race@example.test","bio":"Filmmaker","tags":[]}""")), 409, "/api/profiles/" + second);
 		mvc.perform(get("/api/profiles/" + second))
 				.andExpect(jsonPath("$.email").value("race2@example.test"));
 	}

@@ -44,15 +44,15 @@ class FilmmakerProfileApiTests {
 		int id = createProfile("update@example.test", "update-tag");
 
 		mvc.perform(json(put("/api/profiles/" + id), """
-						{"name":"New Name","email":"update@example.test"}"""))
+						{"name":"New Name","email":"update@example.test","bio":"Replaced","tags":[]}"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id))
 				.andExpect(jsonPath("$.name").value("New Name"))
-				.andExpect(jsonPath("$.bio").isEmpty())
+				.andExpect(jsonPath("$.bio").value("Replaced"))
 				.andExpect(jsonPath("$.tags").isEmpty());
 
 		mvc.perform(json(patch("/api/profiles/" + id), """
-						{"bio":"Patched","name":null}"""))
+						{"bio":"Patched"}"""))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.name").value("New Name"))
 				.andExpect(jsonPath("$.email").value("update@example.test"))
@@ -85,7 +85,7 @@ class FilmmakerProfileApiTests {
 		mvc.perform(get("/api/profiles/999999"))
 				.andExpect(status().isNotFound());
 		mvc.perform(json(post("/api/profiles"), """
-						{"name":"Copy","email":"TAKEN@example.test"}"""))
+						{"name":"Copy","email":"TAKEN@example.test","bio":"Filmmaker","tags":[]}"""))
 				.andExpect(status().isConflict());
 		mvc.perform(json(patch("/api/profiles/" + other), """
 						{"email":"taken@example.test"}"""))

@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -43,7 +44,7 @@ public class FilmmakerProfile {
 	private Set<String> tags = new LinkedHashSet<>();
 
 	/** Replaces the tags, storing each one trimmed and lowercased so tag search can ignore case. */
-	public void setTags(Set<String> newTags) {
+	public void setTags(Collection<String> newTags) {
 		tags.clear();
 		tags.addAll(TagNormalizer.normalize(newTags));
 	}

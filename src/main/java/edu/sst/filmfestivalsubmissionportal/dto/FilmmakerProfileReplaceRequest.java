@@ -2,14 +2,22 @@ package edu.sst.filmfestivalsubmissionportal.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-import java.util.Set;
+import java.util.List;
 
-/** The full editable state of a profile: leaving out bio or tags clears them. */
+/** The full editable state of a profile: every field is required. */
 public record FilmmakerProfileReplaceRequest(
-		@NotBlank @Size(max = 120) String name,
+		@NotBlank @Size(min = 2, max = 100) String name,
 		@NotBlank @Email @Size(max = 254) String email,
-		@Size(max = 2000) String bio,
-		Set<@NotBlank @Size(max = 50) String> tags) {
+		@NotBlank @Size(min = 5, max = 1000) String bio,
+		@NotNull @Size(max = 10) List<@NotBlank @Size(max = 40) String> tags) {
+
+	public FilmmakerProfileReplaceRequest {
+		name = Trim.text(name);
+		email = Trim.text(email);
+		bio = Trim.text(bio);
+		tags = Trim.all(tags);
+	}
 }

@@ -42,13 +42,13 @@ class GlobalExceptionHandlerTests {
 	void constraintViolationReportsEachName() throws Exception {
 		try (var factory = Validation.buildDefaultValidatorFactory()) {
 			var violations = factory.getValidator()
-					.validate(new FilmmakerProfileCreateRequest(" ", "a@example.test", null, null));
+					.validate(new FilmmakerProfileCreateRequest("Mira", "a@example.test", "Filmmaker", null));
 			when(service.findById(1L)).thenThrow(new ConstraintViolationException(violations));
 		}
 
 		mvc.perform(get("/api/profiles/1"))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.message").value("Validation failed"))
-				.andExpect(jsonPath("$.errors.name").isString());
+				.andExpect(jsonPath("$.errors.tags").isString());
 	}
 }

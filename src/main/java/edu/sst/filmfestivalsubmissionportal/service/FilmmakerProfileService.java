@@ -60,18 +60,19 @@ public class FilmmakerProfileService {
 	public FilmmakerProfileResponse patch(Long id, FilmmakerProfilePatchRequest request) {
 		FilmmakerProfile profile = getProfile(id);
 
-		if (request.email() != null) {
-			checkEmailIsFree(request.email(), id);
-			profile.setEmail(request.email());
+		if (request.getEmail() != null) {
+			String email = request.getEmail().orElseThrow();
+			checkEmailIsFree(email, id);
+			profile.setEmail(email);
 		}
-		if (request.name() != null) {
-			profile.setName(request.name());
+		if (request.getName() != null) {
+			profile.setName(request.getName().orElseThrow());
 		}
-		if (request.bio() != null) {
-			profile.setBio(request.bio());
+		if (request.getBio() != null) {
+			profile.setBio(request.getBio().orElseThrow());
 		}
-		if (request.tags() != null) {
-			profile.setTags(request.tags());
+		if (request.getTags() != null) {
+			profile.setTags(request.getTags().orElseThrow());
 		}
 		return toResponse(save(profile));
 	}
