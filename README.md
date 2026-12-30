@@ -1,9 +1,10 @@
 # Film Festival Submission Portal
 
-SST Spring Boot Lab 02. A REST API for a directory of filmmakers and the draft film entries they manage.
-A filmmaker can own many film entries.
+SST Spring Boot Lab 03. A REST API for a directory of filmmakers and the draft film entries they manage.
+A filmmaker can own many film entries. Requests are validated, every error has the same JSON shape, and every
+list is paginated.
 
-Built with Java 17, Spring Boot, Spring Data JPA, Flyway and PostgreSQL.
+Built with Java 17, Spring Boot, Spring Data JPA, Bean Validation, Flyway and PostgreSQL.
 
 ## Setup
 
@@ -69,6 +70,8 @@ The tests start their own PostgreSQL container, so they do not touch your databa
 | GET    | `/api/listings/search?tag=`        | Find film entries by tag    |
 | GET    | `/api/listings/by-owner/{ownerId}` | Film entries of one profile |
 
+The five list routes (both lists, both searches and by-owner) are paginated. See [Pagination](#pagination).
+
 ## Examples
 
 These assume an empty database, so the first profile and film entry get ID 1. Otherwise, use the IDs
@@ -83,7 +86,7 @@ curl -i -X POST http://localhost:8080/api/profiles \
   -d '{"name":"Mira Sen","email":"mira@example.test","bio":"Independent documentary filmmaker","tags":["documentary"]}'
 
 # List and get one
-curl -i http://localhost:8080/api/profiles
+curl -i 'http://localhost:8080/api/profiles?page=0&size=10'
 curl -i http://localhost:8080/api/profiles/1
 
 # Replace
@@ -130,9 +133,13 @@ curl -i http://localhost:8080/api/listings/by-owner/1
 ### Errors
 
 ```bash
-# 400: invalid input
+# 400: invalid fields
 curl -i -X POST http://localhost:8080/api/profiles \
   -H 'Content-Type: application/json' -d '{"name":" ","email":"not-an-email"}'
+
+# 400: invalid ID and paging
+curl -i http://localhost:8080/api/profiles/0
+curl -i 'http://localhost:8080/api/listings?size=101'
 
 # 404: missing record or owner
 curl -i http://localhost:8080/api/profiles/999
@@ -140,13 +147,56 @@ curl -i http://localhost:8080/api/listings/by-owner/999
 
 # 409: email already used
 curl -i -X POST http://localhost:8080/api/profiles \
-  -H 'Content-Type: application/json' -d '{"name":"Other","email":"MIRA@example.test"}'
+  -H 'Content-Type: application/json' \
+  -d '{"name":"Other","email":"MIRA@example.test","bio":"Another filmmaker","tags":[]}'
 ```
+
+Every error has the same body. `errors` maps field or parameter names to messages, and is `{}` when the problem
+is not about a particular field:
+
+```json
+{
+  "status": 400,
+  "message": "Validation failed",
+  "path": "/api/listings",
+  "errors": {
+    "size": "must be less than or equal to 100"
+  }
+}
+```
+
+| Status | When                                                                                   |
+|--------|----------------------------------------------------------------------------------------|
+| 400    | Invalid field or parameter, malformed JSON, wrong parameter type, missing `tag`        |
+| 404    | Missing profile, film entry or owner, or unknown route                                 |
+| 405    | Method not allowed on the route                                                        |
+| 406    | The client does not accept JSON                                                        |
+| 409    | Email already used by another profile                                                  |
+| 415    | The request body is not JSON                                                           |
+| 500    | Unexpected error. The message is only `Internal server error`; the cause is logged     |
+
+## Pagination
+
+`page` starts at 0 (default 0). `size` is 1 to 100 (default 10). Results are sorted by ID, oldest first.
+
+```json
+{
+  "content": [],
+  "page": 0,
+  "size": 10,
+  "totalElements": 0,
+  "totalPages": 0,
+  "first": true,
+  "last": true
+}
+```
+
+A page past the end returns 200 with empty `content` and the correct totals.
 
 ## Postman collection
 
 Import `postman/film-festival-submission-portal.postman_collection.json` into Postman and run the folders in
-order: Profiles, Listings, then Errors. Each request checks its status code and key fields, and the create
+order: Profiles, Listings, then Errors. Each request checks its status code and response body, and the create
 requests save the new IDs for the requests after them. The collection uses a unique email on every run, so it
 can be repeated on a database that already has data. `baseUrl` defaults to `http://localhost:8080`.
 
@@ -158,58 +208,40 @@ npx newman run postman/film-festival-submission-portal.postman_collection.json
 
 ## DTO decisions
 
-Controllers only accept request DTOs and return response DTOs; entities are never exposed. Each resource has
-a `CreateRequest`, `ReplaceRequest`, `PatchRequest` and `Response` record.
+Controllers only accept request DTOs and return response DTOs; entities are never exposed.
 
-| Resource | Request fields                       | Response fields                             |
-|----------|--------------------------------------|---------------------------------------------|
-| Profile  | `name`, `email`, `bio`, `tags`       | `id`, `name`, `email`, `bio`, `tags`        |
+| Resource | Request fields                         | Response fields                              |
+|----------|----------------------------------------|----------------------------------------------|
+| Profile  | `name`, `email`, `bio`, `tags`         | `id`, `name`, `email`, `bio`, `tags`         |
 | Entry    | `title`, `synopsis`, `tags`, `ownerId` | `id`, `title`, `synopsis`, `tags`, `ownerId` |
 
-- IDs are generated by the database and cannot be set or changed by a request.
+| Field             | Rule                                               |
+|-------------------|----------------------------------------------------|
+| `name`, `title`   | Required, 2 to 100 characters after trimming       |
+| `email`           | Required, valid format, at most 254 characters     |
+| `bio`, `synopsis` | Required, 5 to 1000 characters after trimming      |
+| `tags`            | Required, 0 to 10 tags, each 1 to 40 characters    |
+| `ownerId`         | Required, positive whole number                    |
+| `tag` in a search | Required, 1 to 40 characters after trimming        |
+
+- IDs are generated by the database and cannot be set or changed by a request. IDs in a URL must be positive.
 - A film entry refers to its owner by `ownerId`. The profile must exist, otherwise the response is 404.
-- Create and replace require `name` and `email` for a profile, and `title` and `ownerId` for a film entry.
-- Maximum lengths: `name` 120, `email` 254, `bio` 2000, `title` 200, `synopsis` 4000, each tag 50.
-- Emails are unique regardless of case.
+- Emails are unique regardless of case, enforced by a unique index.
 - Tags are stored trimmed and lowercased, without duplicates. Search matches a whole tag only.
-- A blank `tag` in a search returns 400.
 
 ### PUT, PATCH and null
 
-- **PUT** supplies the full editable state. Leaving out `bio`, `synopsis` or `tags` clears them.
-- **PATCH** changes only the supplied fields. A missing field and an explicit `null` both mean "leave it as
-  it is".
-- In a PATCH, blank text is rejected with 400, and `"tags": []` removes all tags.
+- **PUT** replaces the whole record, so every field is required.
+- **PATCH** changes only the supplied fields, which follow the same rules as above. An omitted field stays as it
+  is, an explicit `null` is rejected with 400, and `{}` changes nothing.
+- In a PATCH, `"tags": []` removes all tags.
 - A PATCH with `ownerId` moves the film entry to another existing profile.
 
 ## Verification results
 
-Run on 21 December 2026.
+Run on 30 December 2026.
 
-**Automated tests** (`./mvnw test`, PostgreSQL in Testcontainers): 9 tests, 0 failures.
+**Automated tests** (`./mvnw test`, PostgreSQL in Testcontainers): 36 tests, 0 failures. They include a
+simulated unexpected exception to check the safe 500 response, which a real request cannot cause.
 
-**Postman collection** (run with Newman against the running application): 25 requests, 41 checks, 0 failures.
-
-**Sample walkthrough** on a local PostgreSQL database:
-
-| Step                                              | Result |
-|---------------------------------------------------|--------|
-| Create Mira Sen with the tag `documentary`        | Passed |
-| Create Night Market with the tag `short-film`     | Passed |
-| Find each record by its tag                       | Passed |
-| Retrieve the film entry through its owner         | Passed |
-| Restart the application; both records still exist | Passed |
-
-**Checked by the tests and by manual requests:**
-
-| Case                                                 | Status |
-|------------------------------------------------------|--------|
-| Create                                               | 201    |
-| List, get, replace, patch, search                    | 200    |
-| Patching one field keeps the others                  | 200    |
-| Mixed-case tag search                                | 200    |
-| Search with no matches                               | 200, `[]` |
-| Listings of an existing owner with none              | 200, `[]` |
-| Invalid input                                        | 400    |
-| Missing record, or unknown owner                     | 404    |
-| Duplicate email                                      | 409    |
+**Postman collection** (run with Newman against the running application): 37 requests, 86 checks, 0 failures.
