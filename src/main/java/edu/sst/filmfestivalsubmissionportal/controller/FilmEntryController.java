@@ -1,6 +1,7 @@
 package edu.sst.filmfestivalsubmissionportal.controller;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryResponse;
@@ -28,8 +29,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @Validated
 @RestController
 @RequestMapping("/api/listings")
@@ -51,10 +50,10 @@ public class FilmEntryController {
 	}
 
 	@GetMapping
-	public List<FilmEntryResponse> findAll(
+	public FilmEntryPageResponse findAll(
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-		return entryService.findAll();
+		return entryService.findAll(page, size);
 	}
 
 	@GetMapping("/{id}")
@@ -73,18 +72,18 @@ public class FilmEntryController {
 	}
 
 	@GetMapping("/search")
-	public List<FilmEntryResponse> searchByTag(
+	public FilmEntryPageResponse searchByTag(
 			@RequestParam @NotBlank @Size(max = 40) String tag,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-		return entryService.searchByTag(tag);
+		return entryService.searchByTag(tag, page, size);
 	}
 
 	@GetMapping("/by-owner/{ownerId}")
-	public List<FilmEntryResponse> findByOwnerId(
+	public FilmEntryPageResponse findByOwnerId(
 			@PathVariable @Positive Long ownerId,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-		return entryService.findByOwnerId(ownerId);
+		return entryService.findByOwnerId(ownerId, page, size);
 	}
 }

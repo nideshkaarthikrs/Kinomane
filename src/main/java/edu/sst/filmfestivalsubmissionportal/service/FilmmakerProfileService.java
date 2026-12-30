@@ -1,6 +1,7 @@
 package edu.sst.filmfestivalsubmissionportal.service;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
@@ -11,11 +12,14 @@ import edu.sst.filmfestivalsubmissionportal.exception.InvalidRequestException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -36,8 +40,8 @@ public class FilmmakerProfileService {
 		return toResponse(save(profile));
 	}
 
-	public List<FilmmakerProfileResponse> findAll() {
-		return profiles.findAll().stream().map(this::toResponse).toList();
+	public FilmmakerProfilePageResponse findAll(int page, int size) {
+		return toPageResponse(profiles.findAll(pageById(page, size)), page);
 	}
 
 	public FilmmakerProfileResponse findById(Long id) {
@@ -77,11 +81,11 @@ public class FilmmakerProfileService {
 		return toResponse(save(profile));
 	}
 
-	public List<FilmmakerProfileResponse> searchByTag(String tag) {
+	public FilmmakerProfilePageResponse searchByTag(String tag, int page, int size) {
 		if (tag.isBlank()) {
 			throw new InvalidRequestException("tag must not be blank");
 		}
-		return profiles.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+		return toPageResponse(profiles.findDistinctByTag(tag, pageById(page, size)), page);
 	}
 
 	private FilmmakerProfile getProfile(Long id) {
@@ -111,6 +115,22 @@ public class FilmmakerProfileService {
 			}
 			throw exception;
 		}
+	}
+
+	private Pageable pageById(int page, int size) {
+		// The database offset is an int, so cap huge page numbers: they are empty pages either way
+		return PageRequest.of(Math.min(page, Integer.MAX_VALUE / size), size, Sort.by("id"));
+	}
+
+	private FilmmakerProfilePageResponse toPageResponse(Page<FilmmakerProfile> result, int page) {
+		return new FilmmakerProfilePageResponse(
+				result.map(this::toResponse).getContent(),
+				page,
+				result.getSize(),
+				result.getTotalElements(),
+				result.getTotalPages(),
+				result.getTotalElements() == 0 || result.isFirst(),
+				!result.hasNext());
 	}
 
 	private FilmmakerProfileResponse toResponse(FilmmakerProfile profile) {

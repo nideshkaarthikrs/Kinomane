@@ -1,6 +1,7 @@
 package edu.sst.filmfestivalsubmissionportal.controller;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
@@ -28,8 +29,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-
 @Validated
 @RestController
 @RequestMapping("/api/profiles")
@@ -51,10 +50,10 @@ public class FilmmakerProfileController {
 	}
 
 	@GetMapping
-	public List<FilmmakerProfileResponse> findAll(
+	public FilmmakerProfilePageResponse findAll(
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-		return profileService.findAll();
+		return profileService.findAll(page, size);
 	}
 
 	@GetMapping("/{id}")
@@ -73,10 +72,10 @@ public class FilmmakerProfileController {
 	}
 
 	@GetMapping("/search")
-	public List<FilmmakerProfileResponse> searchByTag(
+	public FilmmakerProfilePageResponse searchByTag(
 			@RequestParam @NotBlank @Size(max = 40) String tag,
 			@RequestParam(defaultValue = "0") @Min(0) int page,
 			@RequestParam(defaultValue = "10") @Min(1) @Max(100) int size) {
-		return profileService.searchByTag(tag);
+		return profileService.searchByTag(tag, page, size);
 	}
 }

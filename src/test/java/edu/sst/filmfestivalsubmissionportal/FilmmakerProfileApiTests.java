@@ -34,9 +34,9 @@ class FilmmakerProfileApiTests {
 				.andExpect(jsonPath("$.name").value("Mira Sen"))
 				.andExpect(jsonPath("$.email").value("read@example.test"))
 				.andExpect(jsonPath("$.tags[0]").value("read-tag"));
-		mvc.perform(get("/api/profiles"))
+		mvc.perform(get("/api/profiles").param("size", "100"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + id + ")]").exists());
+				.andExpect(jsonPath("$.content[?(@.id == " + id + ")]").exists());
 	}
 
 	@Test
@@ -65,10 +65,10 @@ class FilmmakerProfileApiTests {
 
 		mvc.perform(get("/api/profiles/search").param("tag", "SEARCH-tag"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(1));
+				.andExpect(jsonPath("$.content.length()").value(1));
 		mvc.perform(get("/api/profiles/search").param("tag", "search"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
+				.andExpect(jsonPath("$.content").isEmpty());
 	}
 
 	@Test

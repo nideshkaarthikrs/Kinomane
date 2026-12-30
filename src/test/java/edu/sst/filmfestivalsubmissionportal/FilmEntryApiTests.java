@@ -35,9 +35,9 @@ class FilmEntryApiTests {
 				.andExpect(jsonPath("$.title").value("Night Market"))
 				.andExpect(jsonPath("$.ownerId").value(ownerId))
 				.andExpect(jsonPath("$.tags[0]").value("read-short"));
-		mvc.perform(get("/api/listings"))
+		mvc.perform(get("/api/listings").param("size", "100"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$[?(@.id == " + id + ")]").exists());
+				.andExpect(jsonPath("$.content[?(@.id == " + id + ")]").exists());
 	}
 
 	@Test
@@ -68,16 +68,16 @@ class FilmEntryApiTests {
 
 		mvc.perform(get("/api/listings/search").param("tag", "SEARCH-short"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(1));
+				.andExpect(jsonPath("$.content.length()").value(1));
 		mvc.perform(get("/api/listings/search").param("tag", "nothing"))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
+				.andExpect(jsonPath("$.content").isEmpty());
 		mvc.perform(get("/api/listings/by-owner/" + ownerId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.length()").value(1));
+				.andExpect(jsonPath("$.content.length()").value(1));
 		mvc.perform(get("/api/listings/by-owner/" + emptyOwnerId))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$").isEmpty());
+				.andExpect(jsonPath("$.content").isEmpty());
 		mvc.perform(get("/api/listings/by-owner/999999"))
 				.andExpect(status().isNotFound());
 	}

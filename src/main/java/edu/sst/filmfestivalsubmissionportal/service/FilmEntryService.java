@@ -1,6 +1,7 @@
 package edu.sst.filmfestivalsubmissionportal.service;
 
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryCreateRequest;
+import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPageResponse;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryPatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryResponse;
@@ -12,11 +13,14 @@ import edu.sst.filmfestivalsubmissionportal.exception.InvalidRequestException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmEntryRepository;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
-import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -36,8 +40,8 @@ public class FilmEntryService {
 		return toResponse(entries.save(entry));
 	}
 
-	public List<FilmEntryResponse> findAll() {
-		return entries.findAll().stream().map(this::toResponse).toList();
+	public FilmEntryPageResponse findAll(int page, int size) {
+		return toPageResponse(entries.findAll(pageById(page, size)), page);
 	}
 
 	public FilmEntryResponse findById(Long id) {
@@ -74,16 +78,16 @@ public class FilmEntryService {
 		return toResponse(entry);
 	}
 
-	public List<FilmEntryResponse> searchByTag(String tag) {
+	public FilmEntryPageResponse searchByTag(String tag, int page, int size) {
 		if (tag.isBlank()) {
 			throw new InvalidRequestException("tag must not be blank");
 		}
-		return entries.findDistinctByTag(tag).stream().map(this::toResponse).toList();
+		return toPageResponse(entries.findDistinctByTag(tag, pageById(page, size)), page);
 	}
 
-	public List<FilmEntryResponse> findByOwnerId(Long ownerId) {
+	public FilmEntryPageResponse findByOwnerId(Long ownerId, int page, int size) {
 		getOwner(ownerId);
-		return entries.findByOwner_Id(ownerId).stream().map(this::toResponse).toList();
+		return toPageResponse(entries.findByOwner_Id(ownerId, pageById(page, size)), page);
 	}
 
 	private FilmEntry getEntry(Long id) {
@@ -94,6 +98,22 @@ public class FilmEntryService {
 	private FilmmakerProfile getOwner(Long ownerId) {
 		return profiles.findById(ownerId)
 				.orElseThrow(() -> new FilmmakerProfileNotFoundException(ownerId));
+	}
+
+	private Pageable pageById(int page, int size) {
+		// The database offset is an int, so cap huge page numbers: they are empty pages either way
+		return PageRequest.of(Math.min(page, Integer.MAX_VALUE / size), size, Sort.by("id"));
+	}
+
+	private FilmEntryPageResponse toPageResponse(Page<FilmEntry> result, int page) {
+		return new FilmEntryPageResponse(
+				result.map(this::toResponse).getContent(),
+				page,
+				result.getSize(),
+				result.getTotalElements(),
+				result.getTotalPages(),
+				result.getTotalElements() == 0 || result.isFirst(),
+				!result.hasNext());
 	}
 
 	private FilmEntryResponse toResponse(FilmEntry entry) {
