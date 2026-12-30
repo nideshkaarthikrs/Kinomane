@@ -5,12 +5,14 @@ import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfilePatchRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileResponse;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
+import edu.sst.filmfestivalsubmissionportal.exception.DuplicateFilmmakerProfileEmailException;
+import edu.sst.filmfestivalsubmissionportal.exception.FilmmakerProfileNotFoundException;
+import edu.sst.filmfestivalsubmissionportal.exception.InvalidRequestException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,7 +33,7 @@ public class FilmmakerProfileService {
 		profile.setEmail(request.email());
 		profile.setBio(request.bio());
 		profile.setTags(request.tags());
-		return toResponse(profiles.save(profile));
+		return toResponse(save(profile));
 	}
 
 	public List<FilmmakerProfileResponse> findAll() {
@@ -51,7 +53,7 @@ public class FilmmakerProfileService {
 		profile.setEmail(request.email());
 		profile.setBio(request.bio());
 		profile.setTags(request.tags());
-		return toResponse(profile);
+		return toResponse(save(profile));
 	}
 
 	@Transactional
@@ -71,19 +73,19 @@ public class FilmmakerProfileService {
 		if (request.tags() != null) {
 			profile.setTags(request.tags());
 		}
-		return toResponse(profile);
+		return toResponse(save(profile));
 	}
 
 	public List<FilmmakerProfileResponse> searchByTag(String tag) {
 		if (tag.isBlank()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tag must not be blank");
+			throw new InvalidRequestException("tag must not be blank");
 		}
 		return profiles.findDistinctByTag(tag).stream().map(this::toResponse).toList();
 	}
 
 	private FilmmakerProfile getProfile(Long id) {
 		return profiles.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
+				.orElseThrow(() -> new FilmmakerProfileNotFoundException(id));
 	}
 
 	/** Rejects an email used by any profile other than the one being updated. */
@@ -91,8 +93,23 @@ public class FilmmakerProfileService {
 		profiles.findByEmailIgnoreCase(email)
 				.filter(other -> !other.getId().equals(currentId))
 				.ifPresent(other -> {
-					throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already in use");
+					throw new DuplicateFilmmakerProfileEmailException();
 				});
+	}
+
+	/**
+	 * Writes the profile straight away, so that a duplicate email the lookup above missed (two requests at once)
+	 * is reported here by the unique index instead of failing later at commit.
+	 */
+	private FilmmakerProfile save(FilmmakerProfile profile) {
+		try {
+			return profiles.saveAndFlush(profile);
+		} catch (DataIntegrityViolationException exception) {
+			if (exception.getMostSpecificCause().getMessage().contains("uk_filmmaker_profile_email")) {
+				throw new DuplicateFilmmakerProfileEmailException();
+			}
+			throw exception;
+		}
 	}
 
 	private FilmmakerProfileResponse toResponse(FilmmakerProfile profile) {

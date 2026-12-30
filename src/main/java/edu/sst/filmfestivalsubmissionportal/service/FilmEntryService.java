@@ -6,13 +6,14 @@ import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryReplaceRequest;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmEntryResponse;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmEntry;
 import edu.sst.filmfestivalsubmissionportal.entity.FilmmakerProfile;
+import edu.sst.filmfestivalsubmissionportal.exception.FilmEntryNotFoundException;
+import edu.sst.filmfestivalsubmissionportal.exception.FilmmakerProfileNotFoundException;
+import edu.sst.filmfestivalsubmissionportal.exception.InvalidRequestException;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmEntryRepository;
 import edu.sst.filmfestivalsubmissionportal.repository.FilmmakerProfileRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -75,7 +76,7 @@ public class FilmEntryService {
 
 	public List<FilmEntryResponse> searchByTag(String tag) {
 		if (tag.isBlank()) {
-			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "tag must not be blank");
+			throw new InvalidRequestException("tag must not be blank");
 		}
 		return entries.findDistinctByTag(tag).stream().map(this::toResponse).toList();
 	}
@@ -87,12 +88,12 @@ public class FilmEntryService {
 
 	private FilmEntry getEntry(Long id) {
 		return entries.findById(id)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Listing not found"));
+				.orElseThrow(() -> new FilmEntryNotFoundException(id));
 	}
 
 	private FilmmakerProfile getOwner(Long ownerId) {
 		return profiles.findById(ownerId)
-				.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Profile not found"));
+				.orElseThrow(() -> new FilmmakerProfileNotFoundException(ownerId));
 	}
 
 	private FilmEntryResponse toResponse(FilmEntry entry) {
