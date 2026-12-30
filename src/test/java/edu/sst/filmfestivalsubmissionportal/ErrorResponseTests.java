@@ -64,7 +64,7 @@ class ErrorResponseTests {
 		expectError(mvc.perform(get("/api/profiles/search")), 400, "/api/profiles/search")
 				.andExpect(jsonPath("$.errors.tag").isString());
 		expectError(mvc.perform(get("/api/listings/search").param("tag", " ")), 400, "/api/listings/search")
-				.andExpect(jsonPath("$.message").value("tag must not be blank"));
+				.andExpect(jsonPath("$.errors.tag").isString());
 	}
 
 	@Test

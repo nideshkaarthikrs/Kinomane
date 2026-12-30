@@ -3,6 +3,7 @@ package edu.sst.filmfestivalsubmissionportal;
 import edu.sst.filmfestivalsubmissionportal.controller.FilmmakerProfileController;
 import edu.sst.filmfestivalsubmissionportal.dto.FilmmakerProfileCreateRequest;
 import edu.sst.filmfestivalsubmissionportal.exception.GlobalExceptionHandler;
+import edu.sst.filmfestivalsubmissionportal.exception.InvalidRequestException;
 import edu.sst.filmfestivalsubmissionportal.service.FilmmakerProfileService;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validation;
@@ -35,6 +36,16 @@ class GlobalExceptionHandlerTests {
 				.andExpect(jsonPath("$.status").value(500))
 				.andExpect(jsonPath("$.message").value("Internal server error"))
 				.andExpect(jsonPath("$.path").value("/api/profiles/1"))
+				.andExpect(jsonPath("$.errors").isEmpty());
+	}
+
+	@Test
+	void invalidRequestFromTheServiceReturns400() throws Exception {
+		when(service.findById(1L)).thenThrow(new InvalidRequestException("tag must not be blank"));
+
+		mvc.perform(get("/api/profiles/1"))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("tag must not be blank"))
 				.andExpect(jsonPath("$.errors").isEmpty());
 	}
 
